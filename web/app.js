@@ -23,7 +23,7 @@ function connect(){
 }
 function syncPeers(){
  const current=state.channel?.presenceState?.()||{},next=new Map();
- Object.values(current).flat().forEach(p=>{if(p.id&&p.id!==state.clientId)next.set(p.id,{id:p.id,name:p.name||"Perangkat"})});
+ Object.values(current).flat().forEach(p=>{if(p.id&&p.id!==state.clientId)next.set(p.id,{id:p.id,name:p.name||"Perangkat",channel:state.peers.get(p.id)?.channel})});
  for(const [id] of state.peers){if(!next.has(id)){state.pcs.get(id)?.close();state.pcs.delete(id)}}
  state.peers=next;renderDevices();
 }
