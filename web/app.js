@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const state={channel:null,client:null,clientId:crypto.randomUUID(),peers:new Map(),pcs:new Map(),selected:null,room:"global",deferredInstall:null};
 const iceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}];
 const CHUNK=48*1024,MAX_BUFFER=512*1024;
-const outgoing=new Map(),incomingByPeer=new Map();let requestQueue=[],activeRequest=null;
+const outgoing=new Map(),incomingByPeer=new Map();let requestQueue=[],activeRequest=null,approvedFileRequestId=null;
 function toast(msg){const el=$("toast");if(!el)return;el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function deviceName(){return localStorage.getItem("neurodrop-device-name")||(/Android/i.test(navigator.userAgent)?"Android":/iPhone|iPad/i.test(navigator.userAgent)?"iPhone / iPad":/Windows/i.test(navigator.userAgent)?"Windows PC":/Mac/i.test(navigator.userAgent)?"Mac":"Perangkat")}
@@ -87,7 +87,7 @@ async function sendFileData(id){
 }
 function queueRequest(peer,m){requestQueue.push({peer,...m});renderRequest()}
 function renderRequest(){
- activeRequest=requestQueue[0]||null;const modal=$("requestModal");if(!activeRequest){modal.classList.add("hidden");return}
+ activeRequest=requestQueue[0]||null;const modal=$("requestModal");if(!activeRequest||activeRequest.id===approvedFileRequestId){modal.classList.add("hidden");return}
  const p=state.peers.get(activeRequest.peer),isText=activeRequest.kind==="text-offer";
  $("requestTitle").textContent=isText?"Permintaan teks masuk":"Permintaan file masuk";
  $("requestDetails").innerHTML='<div class="request-device">'+esc(activeRequest.fromName||p?.name||"Perangkat")+'</div><div class="request-file">'+(isText?"Pesan teks":esc(activeRequest.name))+'</div><div class="request-meta">'+(isText?esc((activeRequest.text||"").slice(0,180)):esc(formatSize(activeRequest.size))+" · "+esc(activeRequest.mime||"File"))+'</div>';
@@ -97,7 +97,7 @@ function answerRequest(accepted){
  const req=activeRequest;if(!req)return;const dc=state.peers.get(req.peer)?.channel;
  if(dc?.readyState==="open")control(dc,{kind:req.kind==="text-offer"?"text-response":"file-response",id:req.id,accepted});
  toast(accepted?"Permintaan diterima":"Permintaan ditolak");
- if(accepted&&req.kind==="file-offer"){$("requestModal").classList.add("hidden");return}
+ if(accepted&&req.kind==="file-offer"){approvedFileRequestId=req.id;$("requestModal").classList.add("hidden");return}
  requestQueue.shift();renderRequest();
 }
 function saveBlob(item){
@@ -116,7 +116,7 @@ async function receiveData(peer,data){
   else{item.row.querySelector(".transfer-top span").textContent="Ditolak penerima";outgoing.delete(m.id)}
  }else if(m.kind==="file-start"){
   const row=showTransfer(m.name,formatSize(m.size),"Menerima");incomingByPeer.set(peer,{id:m.id,name:m.name,size:m.size,mime:m.mime||"application/octet-stream",parts:[],received:0,row});
-  if(m.size===0){saveBlob(incomingByPeer.get(peer));row.querySelector(".transfer-top span").textContent="Diterima · 0 B";incomingByPeer.delete(peer);if(requestQueue[0]?.id===m.id)requestQueue.shift();renderRequest()}
+  if(m.size===0){saveBlob(incomingByPeer.get(peer));row.querySelector(".transfer-top span").textContent="Diterima · 0 B";incomingByPeer.delete(peer);if(requestQueue[0]?.id===m.id)requestQueue.shift();if(approvedFileRequestId===m.id)approvedFileRequestId=null;renderRequest()}
  }else if(m.kind==="file-end"){
   const item=incomingByPeer.get(peer);if(!item||item.id!==m.id)return;
   saveBlob(item);item.row.querySelector(".transfer-top span").textContent="Diterima · "+formatSize(item.size);item.row.querySelector(".progress span").style.width="100%";incomingByPeer.delete(peer);if(requestQueue[0]?.id===m.id)requestQueue.shift();renderRequest();
