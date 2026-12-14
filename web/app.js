@@ -96,7 +96,9 @@ function renderRequest(){
 function answerRequest(accepted){
  const req=activeRequest;if(!req)return;const dc=state.peers.get(req.peer)?.channel;
  if(dc?.readyState==="open")control(dc,{kind:req.kind==="text-offer"?"text-response":"file-response",id:req.id,accepted});
- toast(accepted?"Permintaan diterima":"Permintaan ditolak");requestQueue.shift();renderRequest();
+ toast(accepted?"Permintaan diterima":"Permintaan ditolak");
+ if(accepted&&req.kind==="file-offer"){$("requestModal").classList.add("hidden");return}
+ requestQueue.shift();renderRequest();
 }
 function saveBlob(item){
  const blob=new Blob(item.parts,{type:item.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=item.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -114,10 +116,10 @@ async function receiveData(peer,data){
   else{item.row.querySelector(".transfer-top span").textContent="Ditolak penerima";outgoing.delete(m.id)}
  }else if(m.kind==="file-start"){
   const row=showTransfer(m.name,formatSize(m.size),"Menerima");incomingByPeer.set(peer,{id:m.id,name:m.name,size:m.size,mime:m.mime||"application/octet-stream",parts:[],received:0,row});
-  if(m.size===0){saveBlob(incomingByPeer.get(peer));row.querySelector(".transfer-top span").textContent="Diterima · 0 B";incomingByPeer.delete(peer)}
+  if(m.size===0){saveBlob(incomingByPeer.get(peer));row.querySelector(".transfer-top span").textContent="Diterima · 0 B";incomingByPeer.delete(peer);if(requestQueue[0]?.id===m.id)requestQueue.shift();renderRequest()}
  }else if(m.kind==="file-end"){
   const item=incomingByPeer.get(peer);if(!item||item.id!==m.id)return;
-  saveBlob(item);item.row.querySelector(".transfer-top span").textContent="Diterima · "+formatSize(item.size);item.row.querySelector(".progress span").style.width="100%";incomingByPeer.delete(peer);
+  saveBlob(item);item.row.querySelector(".transfer-top span").textContent="Diterima · "+formatSize(item.size);item.row.querySelector(".progress span").style.width="100%";incomingByPeer.delete(peer);if(requestQueue[0]?.id===m.id)requestQueue.shift();renderRequest();
  }else if(m.kind==="text"){
   showTransfer("Teks diterima",(m.text||"").length+" karakter","Selesai");const panel=$("activityPanel");panel.classList.remove("hidden");toast("Teks diterima");
   const el=document.createElement("div");el.className="received-text";el.textContent=m.text||"";$("transfers").prepend(el);
