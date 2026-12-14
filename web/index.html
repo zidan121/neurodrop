@@ -24,6 +24,6 @@
 <section class="panel text-panel"><div class="section-label">QUICK TEXT</div><h2>Kirim teks atau link</h2><div class="text-compose"><textarea id="textInput" rows="2" placeholder="Tulis pesan atau tempel tautan…"></textarea><button id="sendText" class="primary-btn">Kirim teks ↗</button></div><p class="hint">Pilih perangkat tujuan terlebih dahulu dari daftar perangkat.</p></section>
 <footer><span>NEURO DROP <span class="brand-light">v0.1</span></span><span>Direct device-to-device sharing</span></footer>
 </main>
-<div id="toast" class="toast" role="status"></div>
+<div id="requestModal" class="request-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="requestTitle"><div class="request-card"><div class="section-label">INCOMING TRANSFER</div><h2 id="requestTitle">Permintaan file masuk</h2><p>Perangkat lain ingin mengirim file kepada Anda.</p><div id="requestDetails" class="request-details"></div><div class="request-actions"><button id="rejectFile" class="reject-btn">Tolak</button><button id="acceptFile" class="accept-btn">Terima file</button></div></div></div><div id="toast" class="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./config.js"></script><script src="./app.js"></script>
 </body></html>
