@@ -36,7 +36,7 @@ function getPeer(id){
  pc.ondatachannel=e=>setupChannel(id,e.channel);
  pc.onconnectionstatechange=()=>{const p=state.peers.get(id);if(p){p.connection=pc.connectionState;renderDevices()}if(["failed","closed"].includes(pc.connectionState)&&pc.connectionState==="closed")state.pcs.delete(id)};
  pc.oniceconnectionstatechange=()=>{if(pc.iceConnectionState==="failed")pc.restartIce()};
- pc.onnegotiationneeded=async()=>{try{pc._makingOffer=true;await pc.setLocalDescription();await signal(id,{description:pc.localDescription})}catch(e){console.error("Negotiation:",e)}finally{pc._makingOffer=false}};
+ pc.onnegotiationneeded=async()=>{if(pc._negotiating)return;pc._negotiating=true;try{pc._makingOffer=true;await pc.setLocalDescription();await signal(id,{description:pc.localDescription})}catch(e){console.error("Negotiation:",e)}finally{pc._makingOffer=false;pc._negotiating=false}};
  return pc;
 }
 function setupChannel(id,dc){
@@ -61,7 +61,7 @@ async function handleSignal(from,data){
   else pc._pendingCandidates.push(data.candidate);
  }
 }
-async function createPeer(id){const pc=getPeer(id);if(pc.connectionState==="new"&&pc.signalingState==="stable"&&!pc._makingOffer){const dc=pc.createDataChannel("files",{ordered:true});setupChannel(id,dc);await pc.setLocalDescription();await signal(id,{description:pc.localDescription})}return pc}
+async function createPeer(id){const pc=getPeer(id);if(!pc._dataChannelCreated&&pc.signalingState==="stable"){pc._dataChannelCreated=true;setupChannel(id,pc.createDataChannel("files",{ordered:true}))}return pc}
 function renderDevices(){
  const list=$("deviceList"),items=[...state.peers.values()];updatePeerCount();
  if(!items.length){list.innerHTML='<div class="empty"><b>Belum ada perangkat lain</b><small>Buka NEURO DROP di perangkat lain menggunakan room yang sama.</small></div>';return}
