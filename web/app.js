@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const state={channel:null,clientId:crypto.randomUUID(),peers:new Map(),pcs:new Map(),selected:null,room:"global",deferredInstall:null};
 const iceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}];
-const CHUNK=64*1024;let incoming=null;
+const CHUNK=64*1024;let incoming=null;const outgoing=new Map();let requestQueue=[];let activeRequest=null;
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function deviceName(){let u=navigator.userAgent;return /Android/i.test(u)?"Android":/iPhone|iPad/i.test(u)?"iPhone / iPad":/Windows/i.test(u)?"Windows PC":/Mac/i.test(u)?"Mac":"Perangkat"}
@@ -61,17 +61,75 @@ function showTransfer(name,detail,status="Mengirim"){
 function control(ch,obj){ch.send(JSON.stringify(obj))}
 function waitDrain(dc){return new Promise(resolve=>{const done=()=>{dc.removeEventListener("bufferedamountlow",done);resolve()};dc.addEventListener("bufferedamountlow",done);if(dc.bufferedAmount<=dc.bufferedAmountLowThreshold)done()})}
 async function sendFiles(files){
- const dc=state.peers.get(state.selected)?.channel;if(!dc||dc.readyState!=="open")return toast("Hubungkan perangkat tujuan dahulu");
- for(const file of files){const id=crypto.randomUUID(),row=showTransfer(file.name,formatSize(file.size));let sent=0;control(dc,{kind:"file-start",id,name:file.name,size:file.size,mime:file.type||"application/octet-stream"});
-  while(sent<file.size){if(dc.bufferedAmount>1024*1024)await waitDrain(dc);const buf=await file.slice(sent,sent+CHUNK).arrayBuffer();dc.send(buf);sent+=buf.byteLength;row.querySelector(".progress span").style.width=(sent/file.size*100)+"%";row.querySelector(".transfer-top span").textContent=formatSize(sent)+" / "+formatSize(file.size)}
-  control(dc,{kind:"file-end",id});row.querySelector(".transfer-top span").textContent="Selesai · "+formatSize(file.size);row.querySelector(".progress span").style.width="100%";
+ const dc=state.peers.get(state.selected)?.channel;
+ if(!dc||dc.readyState!=="open")return toast("Hubungkan perangkat tujuan dahulu");
+ for(const file of files){
+  const id=crypto.randomUUID(),row=showTransfer(file.name,formatSize(file.size),"Menunggu persetujuan");
+  outgoing.set(id,{file,row,peer:state.selected});
+  control(dc,{kind:"file-offer",id,name:file.name,size:file.size,mime:file.type||"application/octet-stream",fromName:deviceName()});
+  row.querySelector(".transfer-top span").textContent="Menunggu penerima menerima atau menolak";
  }
+ $("fileInput").value="";
 }
+async function beginApprovedTransfer(id){
+ const item=outgoing.get(id);if(!item)return;
+ const dc=state.peers.get(item.peer)?.channel;
+ if(!dc||dc.readyState!=="open"){item.row.querySelector(".transfer-top span").textContent="Gagal · koneksi terputus";outgoing.delete(id);return}
+ const {file,row}=item;let sent=0;
+ control(dc,{kind:"file-start",id,name:file.name,size:file.size,mime:file.type||"application/octet-stream"});
+ row.querySelector(".transfer-top span").textContent="Mengirim · 0%";
+ while(sent<file.size){
+  if(dc.readyState!=="open"){row.querySelector(".transfer-top span").textContent="Gagal · koneksi terputus";outgoing.delete(id);return}
+  if(dc.bufferedAmount>1024*1024)await waitDrain(dc);
+  const buf=await file.slice(sent,sent+CHUNK).arrayBuffer();dc.send(buf);sent+=buf.byteLength;
+  row.querySelector(".progress span").style.width=(sent/file.size*100)+"%";
+  row.querySelector(".transfer-top span").textContent="Mengirim · "+Math.round(sent/file.size*100)+"%";
+ }
+ control(dc,{kind:"file-end",id});row.querySelector(".transfer-top span").textContent="Terkirim · "+formatSize(file.size);row.querySelector(".progress span").style.width="100%";outgoing.delete(id);
+}
+function showIncomingRequest(peer,m){
+ requestQueue.push({peer,...m});renderIncomingRequest();
+}
+function renderIncomingRequest(){
+ const modal=$("requestModal"),body=$("requestDetails");
+ activeRequest=requestQueue[0]||null;
+ if(!activeRequest){modal.classList.add("hidden");return}
+ const p=state.peers.get(activeRequest.peer);
+ $("requestTitle").textContent="Permintaan file masuk";
+ body.innerHTML='<div class="request-device">'+esc(activeRequest.fromName||p?.name||"Perangkat")+'</div><div class="request-file">'+esc(activeRequest.name)+'</div><div class="request-meta">'+esc(formatSize(activeRequest.size))+' · '+esc(activeRequest.mime||"File")+'</div>';
+ modal.classList.remove("hidden");
+}
+function respondToRequest(accepted){
+ const req=activeRequest;if(!req)return;
+ const dc=state.peers.get(req.peer)?.channel;
+ if(dc?.readyState==="open")control(dc,{kind:"file-response",id:req.id,accepted});
+ toast(accepted?"Pengiriman diterima":"Pengiriman ditolak");
+ requestQueue.shift();renderIncomingRequest();
+}
+$("acceptFile").onclick=()=>respondToRequest(true);
+$("rejectFile").onclick=()=>respondToRequest(false);
 function receiveData(peer,data){
- if(typeof data!=="string"){if(!incoming)return;incoming.parts.push(data);incoming.received+=data.byteLength;incoming.row.querySelector(".progress span").style.width=(incoming.received/incoming.size*100)+"%";
-  if(incoming.received>=incoming.size){const item=incoming,blob=new Blob(item.parts,{type:item.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);item.row.querySelector(".transfer-top span").textContent="Diterima · "+formatSize(item.size);incoming=null}return}
+ if(typeof data!=="string"){
+  if(!incoming||incoming.peer!==peer)return;
+  incoming.parts.push(data);incoming.received+=data.byteLength;
+  incoming.row.querySelector(".progress span").style.width=(incoming.received/incoming.size*100)+"%";
+  if(incoming.received>=incoming.size){
+   const item=incoming,blob=new Blob(item.parts,{type:item.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");
+   a.href=url;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   item.row.querySelector(".transfer-top span").textContent="Diterima · "+formatSize(item.size);incoming=null;
+  }return;
+ }
  let m;try{m=JSON.parse(data)}catch{return}
- if(m.kind==="file-start"){incoming={...m,parts:[],received:0,row:showTransfer(m.name,formatSize(m.size),"Menerima")};if(m.size===0){const blob=new Blob([],{type:m.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=m.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);incoming.row.querySelector(".transfer-top span").textContent="Diterima · 0 B";incoming=null}}
+ if(m.kind==="file-offer"){showIncomingRequest(peer,m)}
+ else if(m.kind==="file-response"){
+  const item=outgoing.get(m.id);if(!item)return;
+  if(m.accepted){item.row.querySelector(".transfer-top span").textContent="Diterima · memulai transfer";beginApprovedTransfer(m.id)}
+  else{item.row.querySelector(".transfer-top span").textContent="Ditolak oleh penerima";outgoing.delete(m.id)}
+ }
+ else if(m.kind==="file-start"){
+  incoming={...m,peer,parts:[],received:0,row:showTransfer(m.name,formatSize(m.size),"Menerima")};
+  if(m.size===0){const blob=new Blob([],{type:m.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=m.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);incoming.row.querySelector(".transfer-top span").textContent="Diterima · 0 B";incoming=null}
+ }
  else if(m.kind==="text"){showTransfer("Teks diterima",(m.text||"").length+" karakter","Selesai");toast("Teks diterima")}
 }
 function formatSize(n){if(!n)return"0 B";const u=["B","KB","MB","GB","TB"],i=Math.min(4,Math.floor(Math.log(n)/Math.log(1024)));return(n/Math.pow(1024,i)).toFixed(i?1:0)+" "+u[i]}
