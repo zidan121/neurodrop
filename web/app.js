@@ -168,7 +168,7 @@ connect();toast("Bergabung ke room "+room.toUpperCase());
 }
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.deferredInstall=e;$("installBtn").classList.remove("hidden")});
 $("installBtn").onclick=async()=>{if(state.deferredInstall)await state.deferredInstall.prompt();state.deferredInstall=null};
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
+
 
 $("pickFile").onclick=()=>$("fileInput").click();
 $("roomToggle").onclick=()=>$("roomPanel").classList.toggle("open");
