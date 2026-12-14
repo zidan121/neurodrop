@@ -147,6 +147,12 @@ $("newRoom").onclick=()=>{const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let roo
 $("joinRoom").onclick=()=>joinRoom($("roomInput").value.trim());
 async function joinRoom(room){
  if(!room)return toast("Masukkan kode room");state.room=room.toLowerCase();state.peers.clear();state.pcs.forEach(p=>p.close());state.pcs.clear();state.selected=null;$("roomCode").textContent=room.toUpperCase();const old=state.channel;state.channel=null;if(old)await old.unsubscribe();renderDevices();
+connect();toast("Bergabung ke room "+room.toUpperCase());
+}
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.deferredInstall=e;$("installBtn").classList.remove("hidden")});
+$("installBtn").onclick=async()=>{if(state.deferredInstall)await state.deferredInstall.prompt();state.deferredInstall=null};
+if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
+
 $("pickFile").onclick=()=>$("fileInput").click();
 $("roomToggle").onclick=()=>$("roomPanel").classList.toggle("open");
 $("activityToggle").onclick=()=>$("activityPanel").classList.toggle("hidden");
@@ -158,9 +164,5 @@ $("renameDevice").onclick=()=>{const current=deviceName(),next=prompt("Nama pera
 $("renameDevice").textContent=deviceName();
 const initialRoom=new URLSearchParams(location.search).get("room");if(initialRoom){$("roomInput").value=initialRoom;joinRoom(initialRoom)}
 
-connect();toast("Bergabung ke room "+room.toUpperCase());
-}
-window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.deferredInstall=e;$("installBtn").classList.remove("hidden")});
-$("installBtn").onclick=async()=>{if(state.deferredInstall)await state.deferredInstall.prompt();state.deferredInstall=null};
-if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
+
 connect();
