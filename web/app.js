@@ -1,20 +1,33 @@
 const $=id=>document.getElementById(id);
-const state={ws:null,peers:new Map(),pcs:new Map(),selected:null,room:"global",deferredInstall:null};
-const backend=(window.NEURODROP_BACKEND||"").trim().replace(/\/$/,"");
+const state={channel:null,clientId:crypto.randomUUID(),peers:new Map(),pcs:new Map(),selected:null,room:"global",deferredInstall:null};
 const iceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}];
 const CHUNK=64*1024;let incoming=null;
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function deviceName(){let u=navigator.userAgent;return /Android/i.test(u)?"Android":/iPhone|iPad/i.test(u)?"iPhone / iPad":/Windows/i.test(u)?"Windows PC":/Mac/i.test(u)?"Mac":"Perangkat"}
+function setStatus(text,online=false){$("connectionStatus").textContent=text;$("connectionDot").classList.toggle("online",online)}
 function connect(){
- if(!backend){$("connectionStatus").textContent="Backend belum dikonfigurasi";$("deviceList").innerHTML='<div class="empty"><span>⚙</span><b>Backend Rust belum aktif</b><small>Deploy Render lalu isi web/config.js dengan URL backend.</small></div>';return}
- const base=new URL(backend);const wsUrl=(base.protocol==="https:"?"wss:":"ws:")+"//"+base.host+"/ws";
- const ws=new WebSocket(wsUrl);state.ws=ws;
- ws.onopen=()=>{ws.send(JSON.stringify({name:deviceName(),room:state.room}));$("connectionStatus").textContent="Terhubung · menunggu perangkat";$("connectionDot").classList.add("online")};
- ws.onclose=()=>{$("connectionStatus").textContent="Terputus · menyambungkan ulang";$("connectionDot").classList.remove("online");if(state.ws===ws)setTimeout(connect,2500)};
- ws.onerror=()=>ws.close();ws.onmessage=e=>{try{handleMessage(JSON.parse(e.data))}catch(err){console.warn(err)}};
+ const cfg=window.NEURODROP_CONFIG||{};
+ if(!window.supabase||!cfg.url||!cfg.anonKey){setStatus("Supabase belum dikonfigurasi");$("deviceList").innerHTML='<div class="empty"><span>⚙</span><b>Backend belum dikonfigurasi</b><small>Buat project Supabase, lalu isi URL dan anon key di web/config.js.</small></div>';return}
+ const client=window.supabase.createClient(cfg.url,cfg.anonKey);
+ const channel=client.channel("room:"+state.room,{config:{broadcast:{self:false},presence:{key:state.clientId}}});
+ state.channel=channel;
+ channel.on("broadcast",{event:"signal"},({payload})=>{if(payload?.to===state.clientId)handleMessage({type:"signal",from:payload.from,payload:payload.payload})});
+ channel.on("presence",{event:"sync"},syncPeers);
+ channel.on("presence",{event:"join"},syncPeers);
+ channel.on("presence",{event:"leave"},syncPeers);
+ channel.subscribe(async status=>{
+  if(status==="SUBSCRIBED"){await channel.track({id:state.clientId,name:deviceName()});setStatus("Terhubung · menunggu perangkat",true);syncPeers()}
+  else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")setStatus("Koneksi realtime terputus");
+ });
 }
-function signal(to,payload){if(state.ws?.readyState===1)state.ws.send(JSON.stringify({type:"signal",to,payload}))}
+function syncPeers(){
+ const current=state.channel?.presenceState?.()||{},next=new Map();
+ Object.values(current).flat().forEach(p=>{if(p.id&&p.id!==state.clientId)next.set(p.id,{id:p.id,name:p.name||"Perangkat"})});
+ for(const [id] of state.peers){if(!next.has(id)){state.pcs.get(id)?.close();state.pcs.delete(id)}}
+ state.peers=next;renderDevices();
+}
+function signal(to,payload){if(state.channel)state.channel.send({type:"broadcast",event:"signal",payload:{from:state.clientId,to,payload}})}
 async function createPeer(id,initiator=false){
  let pc=state.pcs.get(id);if(pc)return pc;
  pc=new RTCPeerConnection({iceServers});state.pcs.set(id,pc);
@@ -25,21 +38,15 @@ async function createPeer(id,initiator=false){
  return pc;
 }
 function setupChannel(id,dc){
- dc.binaryType="arraybuffer";dc.bufferedAmountLowThreshold=256*1024;
- dc.onopen=()=>{toast("Terhubung ke perangkat");renderDevices()};
+ dc.binaryType="arraybuffer";dc.bufferedAmountLowThreshold=256*1024;dc.onopen=()=>{toast("Terhubung ke perangkat");renderDevices()};
  dc.onmessage=e=>receiveData(id,e.data);dc.onclose=renderDevices;
  const p=state.peers.get(id)||{id,name:"Perangkat"};p.channel=dc;state.peers.set(id,p);
 }
 async function handleMessage(m){
- if(m.type==="peers"){m.peers.forEach(p=>state.peers.set(p.id,p));renderDevices();return}
- if(m.type==="peer-joined"){state.peers.set(m.peer.id,m.peer);renderDevices();return}
- if(m.type==="peer-left"){state.peers.delete(m.peer.id);state.pcs.get(m.peer.id)?.close();state.pcs.delete(m.peer.id);renderDevices();return}
- if(m.type==="signal"){
-  const pc=await createPeer(m.from),p=m.payload||{};
-  if(p.description){await pc.setRemoteDescription(p.description);if(p.description.type==="offer"){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);signal(m.from,{description:pc.localDescription})}}
-  else if(p.candidate){try{await pc.addIceCandidate(p.candidate)}catch(e){console.warn(e)}}return;
- }
- if(m.type==="text"){const text=m.payload?.text||"";showTransfer("Teks diterima",text.length+" karakter","Selesai");toast("Teks: "+text.slice(0,90))}
+ if(m.type!=="signal")return;
+ const pc=await createPeer(m.from),p=m.payload||{};
+ if(p.description){await pc.setRemoteDescription(p.description);if(p.description.type==="offer"){const answer=await pc.createAnswer();await pc.setLocalDescription(answer);signal(m.from,{description:pc.localDescription})}}
+ else if(p.candidate){try{await pc.addIceCandidate(p.candidate)}catch(e){console.warn(e)}}
 }
 function renderDevices(){
  const list=$("deviceList"),items=[...state.peers.values()];$("deviceCount").textContent=items.length;
@@ -55,20 +62,14 @@ function control(ch,obj){ch.send(JSON.stringify(obj))}
 function waitDrain(dc){return new Promise(resolve=>{const done=()=>{dc.removeEventListener("bufferedamountlow",done);resolve()};dc.addEventListener("bufferedamountlow",done);if(dc.bufferedAmount<=dc.bufferedAmountLowThreshold)done()})}
 async function sendFiles(files){
  const dc=state.peers.get(state.selected)?.channel;if(!dc||dc.readyState!=="open")return toast("Hubungkan perangkat tujuan dahulu");
- for(const file of files){
-  const id=crypto.randomUUID(),row=showTransfer(file.name,formatSize(file.size));let sent=0;
-  control(dc,{kind:"file-start",id,name:file.name,size:file.size,mime:file.type||"application/octet-stream"});
+ for(const file of files){const id=crypto.randomUUID(),row=showTransfer(file.name,formatSize(file.size));let sent=0;control(dc,{kind:"file-start",id,name:file.name,size:file.size,mime:file.type||"application/octet-stream"});
   while(sent<file.size){if(dc.bufferedAmount>1024*1024)await waitDrain(dc);const buf=await file.slice(sent,sent+CHUNK).arrayBuffer();dc.send(buf);sent+=buf.byteLength;row.querySelector(".progress span").style.width=(sent/file.size*100)+"%";row.querySelector(".transfer-top span").textContent=formatSize(sent)+" / "+formatSize(file.size)}
   control(dc,{kind:"file-end",id});row.querySelector(".transfer-top span").textContent="Selesai · "+formatSize(file.size);row.querySelector(".progress span").style.width="100%";
  }
 }
 function receiveData(peer,data){
- if(typeof data!=="string"){
-  if(!incoming)return;incoming.parts.push(data);incoming.received+=data.byteLength;
-  incoming.row.querySelector(".progress span").style.width=(incoming.received/incoming.size*100)+"%";
-  if(incoming.received>=incoming.size){const item=incoming,blob=new Blob(item.parts,{type:item.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);item.row.querySelector(".transfer-top span").textContent="Diterima · "+formatSize(item.size);incoming=null}
-  return;
- }
+ if(typeof data!=="string"){if(!incoming)return;incoming.parts.push(data);incoming.received+=data.byteLength;incoming.row.querySelector(".progress span").style.width=(incoming.received/incoming.size*100)+"%";
+  if(incoming.received>=incoming.size){const item=incoming,blob=new Blob(item.parts,{type:item.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=item.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);item.row.querySelector(".transfer-top span").textContent="Diterima · "+formatSize(item.size);incoming=null}return}
  let m;try{m=JSON.parse(data)}catch{return}
  if(m.kind==="file-start"){incoming={...m,parts:[],received:0,row:showTransfer(m.name,formatSize(m.size),"Menerima")};if(m.size===0){const blob=new Blob([],{type:m.mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=m.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);incoming.row.querySelector(".transfer-top span").textContent="Diterima · 0 B";incoming=null}}
  else if(m.kind==="text"){showTransfer("Teks diterima",(m.text||"").length+" karakter","Selesai");toast("Teks diterima")}
@@ -79,9 +80,11 @@ $("dropZone").ondragover=e=>{e.preventDefault();$("dropZone").classList.add("dra
 $("dropZone").ondrop=e=>{e.preventDefault();$("dropZone").classList.remove("drag");sendFiles([...e.dataTransfer.files])};
 $("sendText").onclick=()=>{const text=$("textInput").value.trim(),dc=state.peers.get(state.selected)?.channel;if(!text)return toast("Tulis teks dahulu");if(!dc||dc.readyState!=="open")return toast("Hubungkan perangkat dahulu");control(dc,{kind:"text",text});showTransfer("Teks terkirim",text.length+" karakter","Selesai");$("textInput").value=""};
 $("clearTransfers").onclick=()=>$("transfers").innerHTML='<div class="empty compact">Belum ada transfer.</div>';
-$("newRoom").onclick=async()=>{if(!backend)return toast("Backend belum dikonfigurasi");try{const r=await fetch(backend+"/api/room",{method:"POST"}).then(x=>x.json());$("roomInput").value=r.room;joinRoom(r.room)}catch{toast("Tidak dapat membuat room")}};
+$("newRoom").onclick=()=>{const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let room="";for(let i=0;i<6;i++)room+=chars[Math.floor(Math.random()*chars.length)];$("roomInput").value=room;joinRoom(room)};
 $("joinRoom").onclick=()=>joinRoom($("roomInput").value.trim());
-function joinRoom(room){if(!room)return toast("Masukkan kode room");state.room=room.toLowerCase();state.peers.clear();state.pcs.forEach(p=>p.close());state.pcs.clear();$("roomCode").textContent=room.toUpperCase();const old=state.ws;state.ws=null;old?.close();connect();renderDevices();toast("Bergabung ke room "+room.toUpperCase())}
+async function joinRoom(room){
+ if(!room)return toast("Masukkan kode room");state.room=room.toLowerCase();state.peers.clear();state.pcs.forEach(p=>p.close());state.pcs.clear();state.selected=null;$("roomCode").textContent=room.toUpperCase();const old=state.channel;state.channel=null;if(old)await old.unsubscribe();renderDevices();connect();toast("Bergabung ke room "+room.toUpperCase());
+}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.deferredInstall=e;$("installBtn").classList.remove("hidden")});
 $("installBtn").onclick=async()=>{if(state.deferredInstall)await state.deferredInstall.prompt();state.deferredInstall=null};
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(console.warn));
