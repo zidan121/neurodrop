@@ -1,3 +1,6 @@
-// Public Render backend URL. Set this after creating the Render Blueprint service.
-// Example: window.NEURODROP_BACKEND = "https://neurodrop-api.onrender.com";
-window.NEURODROP_BACKEND = "";
+// Supabase project settings. Paste the Project URL and anon/public key from Project Settings → API.
+// Never put a service_role key here.
+window.NEURODROP_CONFIG = {
+  url: "",
+  anonKey: ""
+};
