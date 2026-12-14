@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080d1b"><meta name="description" content="NEURO DROP — transfer file langsung antar perangkat.">
+<title>NEURO DROP — Transfer Anything</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="glow glow-a"></div><div class="glow glow-b"></div>
+<header class="topbar"><a class="brand" href="/"><span class="brand-mark">N</span><span>NEURO<span class="brand-light">DROP</span></span></a><div class="top-actions"><span class="secure"><i></i> P2P ENCRYPTED</span><button id="installBtn" class="icon-btn hidden" aria-label="Install app">⇩</button></div></header>
+<main>
+<section class="hero"><div class="eyebrow"><span class="pulse"></span> FAST · PRIVATE · CROSS-PLATFORM</div><h1>Transfer files.<br><span>Without limits.</span></h1><p>Kirim foto, video, dokumen, dan teks langsung antar perangkat. Tanpa akun. Tanpa upload ke cloud.</p></section>
+<section class="connection panel">
+<div class="connection-head"><div><div class="section-label">YOUR CONNECTION</div><div class="connection-title"><span id="connectionDot" class="status-dot"></span><span id="connectionStatus">Menghubungkan…</span></div></div><div class="room-chip">ROOM <b id="roomCode">GLOBAL</b></div></div>
+<div class="room-controls"><input id="roomInput" maxlength="32" placeholder="Kode room (opsional)" aria-label="Kode room"><button id="joinRoom" class="secondary-btn">Gabung room</button><button id="newRoom" class="secondary-btn">Buat room</button></div>
+</section>
+<section class="workspace">
+<div class="panel drop-panel" id="dropZone"><div class="drop-icon">↥</div><div class="section-label">SEND FILES</div><h2>Drop files here</h2><p>atau pilih dari perangkat</p><label class="primary-btn file-pick">Pilih file <input type="file" id="fileInput" multiple></label><div class="hint">File dikirim langsung melalui koneksi peer-to-peer.</div></div>
+<div class="panel devices-panel"><div class="panel-heading"><div><div class="section-label">AVAILABLE DEVICES</div><h2>Perangkat terdekat <span class="count" id="deviceCount">0</span></h2></div><span class="live-label"><i></i> LIVE</span></div><div id="deviceList" class="device-list"><div class="empty"><span>⌁</span><b>Mencari perangkat…</b><small>Buka NEURO DROP di perangkat lain.</small></div></div></div>
+</section>
+<section class="panel transfer-panel"><div class="panel-heading"><div><div class="section-label">ACTIVITY</div><h2>Transfer aktif</h2></div><button id="clearTransfers" class="text-btn">Bersihkan</button></div><div id="transfers" class="transfers"><div class="empty compact">Belum ada transfer.</div></div></section>
+<section class="panel text-panel"><div class="section-label">QUICK TEXT</div><h2>Kirim teks atau link</h2><div class="text-compose"><textarea id="textInput" rows="2" placeholder="Tulis pesan atau tempel tautan…"></textarea><button id="sendText" class="primary-btn">Kirim teks ↗</button></div><p class="hint">Pilih perangkat tujuan terlebih dahulu dari daftar perangkat.</p></section>
+<footer><span>NEURO DROP <span class="brand-light">v0.1</span></span><span>Direct device-to-device sharing</span></footer>
+</main>
+<div id="toast" class="toast" role="status"></div>
+<script src="/app.js"></script>
+</body></html>
