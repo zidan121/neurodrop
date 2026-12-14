@@ -4,7 +4,7 @@ const iceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudfl
 const CHUNK=64*1024;let incoming=null;const outgoing=new Map();let requestQueue=[];let activeRequest=null;
 function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function deviceName(){let u=navigator.userAgent;return /Android/i.test(u)?"Android":/iPhone|iPad/i.test(u)?"iPhone / iPad":/Windows/i.test(u)?"Windows PC":/Mac/i.test(u)?"Mac":"Perangkat"}
+function deviceName(){let custom=localStorage.getItem("neurodrop-device-name");if(custom)return custom;let u=navigator.userAgent;return /Android/i.test(u)?"Android":/iPhone|iPad/i.test(u)?"iPhone / iPad":/Windows/i.test(u)?"Windows PC":/Mac/i.test(u)?"Mac":"Perangkat"}
 function setStatus(text,online=false){$("connectionStatus").textContent=text;$("connectionDot").classList.toggle("online",online)}
 function connect(){
  const cfg=window.NEURODROP_CONFIG||{};
@@ -50,8 +50,14 @@ async function handleMessage(m){
 }
 function renderDevices(){
  const list=$("deviceList"),items=[...state.peers.values()];$("deviceCount").textContent=items.length;
- if(!items.length){list.innerHTML='<div class="empty"><span class="radar-symbol">⌁</span><b>Belum ada perangkat lain</b><small>Buka NEURO DROP di perangkat lain dengan room yang sama.</small></div>';return}
- list.innerHTML=items.map(p=>'<div class="device '+(state.selected===p.id?'selected':'')+'"><button class="device-main" data-connect="'+esc(p.id)+'"><span class="device-avatar">'+( /Android|iPhone|iPad/i.test(p.name||"")?'▯':'▣')+'</span><b>'+esc(p.name||"Perangkat")+'</b><small>'+(p.channel?.readyState==="open"?"Siap menerima file":"Ketuk untuk menghubungkan")+'</small></button><span class="device-status '+(p.channel?.readyState==="open"?'ready':'')+'">'+(p.channel?.readyState==="open"?"TERHUBUNG":"TERSEDIA")+'</span></div>').join("");
+ if(!items.length){list.innerHTML='<div class="empty"><b>Buka NEURO DROP di perangkat lain untuk berkirim berkas</b><small>Pasangkan perangkat atau gunakan kode room yang sama</small></div>';return}
+ const radius= Math.min(43, 22+items.length*2);
+ list.innerHTML=items.map((p,i)=>{
+  const angle=(Math.PI*2*i/items.length)-Math.PI/2;
+  const x=50+Math.cos(angle)*radius,y=50+Math.sin(angle)*radius;
+  const mobile=/Android|iPhone|iPad/i.test(p.name||"");
+  return '<div class="device '+(state.selected===p.id?'selected':'')+'" style="left:'+x+'%;top:'+y+'%"><button class="device-main" data-connect="'+esc(p.id)+'"><span class="device-avatar">'+(mobile?'▯':'▣')+'</span><b>'+esc(p.name||"Perangkat")+'</b><small>'+(p.channel?.readyState==="open"?"Terhubung":"Ketuk untuk menghubungkan")+'</small></button></div>';
+ }).join("");
  list.querySelectorAll("[data-connect]").forEach(b=>b.onclick=async()=>{state.selected=b.dataset.connect;renderDevices();await createPeer(state.selected,true);renderDevices()});
 }
 function showTransfer(name,detail,status="Mengirim"){
@@ -134,14 +140,25 @@ function receiveData(peer,data){
 }
 function formatSize(n){if(!n)return"0 B";const u=["B","KB","MB","GB","TB"],i=Math.min(4,Math.floor(Math.log(n)/Math.log(1024)));return(n/Math.pow(1024,i)).toFixed(i?1:0)+" "+u[i]}
 $("fileInput").onchange=e=>sendFiles([...e.target.files]);
-$("dropZone").ondragover=e=>{e.preventDefault();$("dropZone").classList.add("drag")};$("dropZone").ondragleave=()=>$("dropZone").classList.remove("drag");
-$("dropZone").ondrop=e=>{e.preventDefault();$("dropZone").classList.remove("drag");sendFiles([...e.dataTransfer.files])};
+document.addEventListener("dragover",e=>e.preventDefault());document.addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer?.files?.length)sendFiles([...e.dataTransfer.files])});
 $("sendText").onclick=()=>{const text=$("textInput").value.trim(),dc=state.peers.get(state.selected)?.channel;if(!text)return toast("Tulis teks dahulu");if(!dc||dc.readyState!=="open")return toast("Hubungkan perangkat dahulu");control(dc,{kind:"text",text});showTransfer("Teks terkirim",text.length+" karakter","Selesai");$("textInput").value=""};
 $("clearTransfers").onclick=()=>$("transfers").innerHTML='<div class="empty compact">Belum ada transfer.</div>';
 $("newRoom").onclick=()=>{const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let room="";for(let i=0;i<6;i++)room+=chars[Math.floor(Math.random()*chars.length)];$("roomInput").value=room;joinRoom(room)};
 $("joinRoom").onclick=()=>joinRoom($("roomInput").value.trim());
 async function joinRoom(room){
- if(!room)return toast("Masukkan kode room");state.room=room.toLowerCase();state.peers.clear();state.pcs.forEach(p=>p.close());state.pcs.clear();state.selected=null;$("roomCode").textContent=room.toUpperCase();const old=state.channel;state.channel=null;if(old)await old.unsubscribe();renderDevices();connect();toast("Bergabung ke room "+room.toUpperCase());
+ if(!room)return toast("Masukkan kode room");state.room=room.toLowerCase();state.peers.clear();state.pcs.forEach(p=>p.close());state.pcs.clear();state.selected=null;$("roomCode").textContent=room.toUpperCase();const old=state.channel;state.channel=null;if(old)await old.unsubscribe();renderDevices();
+$("pickFile").onclick=()=>$("fileInput").click();
+$("roomToggle").onclick=()=>$("roomPanel").classList.toggle("open");
+$("activityToggle").onclick=()=>$("activityPanel").classList.toggle("hidden");
+$("copyRoom").onclick=async()=>{const url=new URL(location.href);url.searchParams.set("room",state.room);try{await navigator.clipboard.writeText(url.toString());toast("Tautan room disalin")}catch{toast("Tidak dapat menyalin tautan")}};
+$("themeToggle").onclick=() => document.body.classList.toggle("light");
+$("languageToggle").onclick=()=>toast("Bahasa Indonesia");
+$("infoButton").onclick=()=>toast("NEURO DROP · Berbagi file langsung antar perangkat");
+$("renameDevice").onclick=()=>{const current=deviceName(),next=prompt("Nama perangkat:",current);if(next&&next.trim()){localStorage.setItem("neurodrop-device-name",next.trim().slice(0,24));$("renameDevice").textContent=next.trim().slice(0,24);if(state.channel)state.channel.track({id:state.clientId,name:deviceName()});toast("Nama perangkat diperbarui")}};
+$("renameDevice").textContent=deviceName();
+const initialRoom=new URLSearchParams(location.search).get("room");if(initialRoom){$("roomInput").value=initialRoom;joinRoom(initialRoom)}
+
+connect();toast("Bergabung ke room "+room.toUpperCase());
 }
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.deferredInstall=e;$("installBtn").classList.remove("hidden")});
 $("installBtn").onclick=async()=>{if(state.deferredInstall)await state.deferredInstall.prompt();state.deferredInstall=null};
