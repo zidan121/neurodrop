@@ -8,17 +8,38 @@ function deviceName(){let custom=localStorage.getItem("neurodrop-device-name");i
 function setStatus(text,online=false){$("connectionStatus").textContent=text;$("connectionDot").classList.toggle("online",online)}
 function connect(){
  const cfg=window.NEURODROP_CONFIG||{};
- if(!window.supabase||!cfg.url||!cfg.anonKey){setStatus("Supabase belum dikonfigurasi");$("deviceList").innerHTML='<div class="empty"><span>⚙</span><b>Backend belum dikonfigurasi</b><small>Buat project Supabase, lalu isi URL dan anon key di web/config.js.</small></div>';return}
- const client=window.supabase.createClient(cfg.url,cfg.anonKey);
- const channel=client.channel("room:"+state.room,{config:{broadcast:{self:false},presence:{key:state.clientId}}});
+ if(!window.supabase||!cfg.url||!cfg.anonKey){
+  setStatus("Supabase belum siap");
+  $("deviceList").innerHTML='<div class="empty"><b>Koneksi belum dikonfigurasi</b><small>Periksa pemuatan Supabase dan web/config.js.</small></div>';
+  return;
+ }
+ const client=window.supabase.createClient(cfg.url,cfg.anonKey,{
+  realtime:{params:{eventsPerSecond:10}}
+ });
+ const channel=client.channel("room:"+state.room,{
+  config:{broadcast:{self:false,ack:true},presence:{key:state.clientId}}
+ });
  state.channel=channel;
- channel.on("broadcast",{event:"signal"},({payload})=>{if(payload?.to===state.clientId)handleMessage({type:"signal",from:payload.from,payload:payload.payload})});
+ channel.on("broadcast",{event:"signal"},({payload})=>{
+  if(payload?.to===state.clientId)handleMessage({type:"signal",from:payload.from,payload:payload.payload});
+ });
  channel.on("presence",{event:"sync"},syncPeers);
  channel.on("presence",{event:"join"},syncPeers);
  channel.on("presence",{event:"leave"},syncPeers);
  channel.subscribe(async status=>{
-  if(status==="SUBSCRIBED"){await channel.track({id:state.clientId,name:deviceName()});setStatus("Terhubung · menunggu perangkat",true);syncPeers()}
-  else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED")setStatus("Koneksi realtime terputus");
+  if(status==="SUBSCRIBED"){
+   const tracked=await channel.track({id:state.clientId,name:deviceName(),joinedAt:Date.now()});
+   if(tracked!=="ok"){
+    setStatus("Realtime aktif, gagal mendaftarkan perangkat ("+tracked+")");
+    console.error("NEURO DROP presence track:",tracked);
+    return;
+   }
+   setStatus("Online · mencari perangkat di room "+state.room.toUpperCase(),true);
+   syncPeers();
+  }else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"||status==="CLOSED"){
+   setStatus("Realtime gagal: "+status);
+   console.error("NEURO DROP Supabase channel status:",status);
+  }
  });
 }
 function syncPeers(){
