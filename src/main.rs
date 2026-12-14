@@ -45,7 +45,7 @@ async fn handle_socket(socket:WebSocket,state:AppState){
         if sink.send(Message::Text(serde_json::json!({"type":"peers","peers":list}).to_string())).await.is_err(){return}
         peers.insert(peer_id.clone(),Peer{name:name.clone(),room:room.clone(),tx});
         let joined=serde_json::json!({"type":"peer-joined","peer":{"id":peer_id,"name":name}}).to_string();
-        for(id,p)in peers.iter().filter(|(id,p)|**id!=peer_id&&p.room==room){let _=p.tx.send(joined.clone());}
+        for(id,p)in peers.iter().filter(|(id,p)|id.as_str()!=peer_id.as_str()&&p.room==room){let _=p.tx.send(joined.clone());}
     }
     let mut heartbeat=tokio::time::interval(std::time::Duration::from_secs(25));
     loop{tokio::select!{
