@@ -2,35 +2,36 @@
 <html lang="id">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f7f9fc"><meta name="description" content="NEURO DROP — kirim file langsung antar perangkat.">
-<title>NEURO DROP — Berbagi file</title>
-<link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css">
+<meta name="theme-color" content="#050608"><meta name="description" content="NEURO DROP — berbagi file langsung antar perangkat.">
+<title>NEURO DROP</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<header class="topbar">
- <a class="brand" href="./"><span class="brand-mark">N</span><span>NEURO DROP</span></a>
- <div class="top-actions"><span class="secure"><i></i> Transfer privat</span><button id="installBtn" class="icon-btn hidden" aria-label="Install app">↓</button></div>
+<header class="toolbar">
+ <a class="brand" href="./" aria-label="NEURO DROP"><span class="brand-symbol">N</span><span>NEURO<span>DROP</span></span></a>
+ <nav class="tool-icons" aria-label="Menu utama">
+  <button id="roomToggle" class="tool-btn" title="Room dan perangkat" aria-label="Room dan perangkat"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM20 8v6m3-3h-6"/></svg></button>
+  <button id="copyRoom" class="tool-btn" title="Salin tautan room" aria-label="Salin tautan room"><svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l3-3A5 5 0 0 0 13 2.93l-1.72 1.71M14 11a5 5 0 0 0-7.07 0l-3 3A5 5 0 0 0 11 21.07l1.71-1.71"/></svg></button>
+  <button id="pickFile" class="tool-btn" title="Kirim file" aria-label="Kirim file"><svg viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 17v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></button>
+  <button id="activityToggle" class="tool-btn" title="Aktivitas" aria-label="Aktivitas"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></button>
+  <button id="themeToggle" class="tool-btn" title="Ganti tema" aria-label="Ganti tema"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18V3Z"/><path d="M12 3a9 9 0 0 1 0 18"/></svg></button>
+  <button id="languageToggle" class="tool-btn language-btn" title="Bahasa" aria-label="Bahasa">A文</button>
+  <button id="infoButton" class="tool-btn" title="Informasi" aria-label="Informasi"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg></button>
+ </nav>
 </header>
-<main class="shell">
- <section class="intro"><div class="eyebrow">BERBAGI FILE ANTAR PERANGKAT</div><h1>Kirim file. <span>Semudah itu.</span></h1><p>Buka NEURO DROP di perangkat lain untuk mulai berbagi foto, video, dokumen, dan teks.</p></section>
- <section class="room-bar panel">
-  <div class="room-state"><span id="connectionDot" class="status-dot"></span><div><b id="connectionStatus">Menyiapkan koneksi…</b><small>Perangkat dalam room yang sama dapat saling menemukan</small></div></div>
-  <div class="room-tools"><div class="room-chip">ROOM <b id="roomCode">GLOBAL</b></div><input id="roomInput" maxlength="32" placeholder="Kode room"><button id="joinRoom" class="secondary-btn">Gabung</button><button id="newRoom" class="secondary-btn">Room baru</button></div>
+<main id="dropZone" class="radar-page">
+ <section class="welcome"><h1 id="welcomeTitle">Buka NEURO DROP di perangkat lain untuk berkirim berkas</h1><p id="welcomeSub">Pasangkan perangkat atau masuk ke room yang sama agar dapat terdeteksi</p></section>
+ <div class="radar" aria-hidden="true"><div class="ring ring-1"></div><div class="ring ring-2"></div><div class="ring ring-3"></div><div class="ring ring-4"></div><div class="ring ring-5"></div><div class="ring ring-6"></div></div>
+ <div id="deviceList" class="device-orbit"><div class="empty"><b>Menunggu perangkat lain…</b><small>Buka NEURO DROP di HP atau komputer lain</small></div></div>
+ <section class="identity">
+  <div class="broadcast-icon"><svg viewBox="0 0 80 80"><path d="M40 65a25 25 0 1 1 17.7-7.3M40 53a13 13 0 1 1 9.2-3.8M40 41a1 1 0 1 0 0 .01" /></svg></div>
+  <div class="device-name-line">Anda dikenal sebagai: <button id="renameDevice" class="name-chip">Perangkat Saya</button> <span class="edit-mark">✎</span></div>
+  <div class="visibility-line"><span id="connectionDot" class="status-dot"></span><span id="connectionStatus">Menyiapkan koneksi…</span></div>
+  <div class="visibility-line">Dapat ditemukan: <span class="visibility-chip">dalam room ini</span></div>
+  <div class="room-controls" id="roomPanel"><label for="roomInput">Kode room</label><input id="roomInput" maxlength="32" placeholder="Masukkan kode room"><button id="joinRoom" class="small-action">Gabung</button><button id="newRoom" class="small-action">Buat room</button><span>Room aktif: <b id="roomCode">GLOBAL</b> · <b id="deviceCount">0</b> perangkat lain</span></div>
  </section>
- <section class="panel nearby-panel">
-  <div class="section-head"><div><span class="section-label">PERANGKAT DI SEKITAR</span><h2>Pilih perangkat tujuan</h2><p>Ketuk perangkat untuk menghubungkan dan mengirim file.</p></div><span class="device-count"><b id="deviceCount">0</b> online</span></div>
-  <div id="deviceList" class="device-list"><div class="empty"><span class="radar-symbol">⌁</span><b>Mencari perangkat…</b><small>Buka NEURO DROP di HP atau komputer lain dengan room yang sama.</small></div></div>
- </section>
- <section class="send-grid">
-  <div class="panel send-panel" id="dropZone">
-   <div class="send-icon">↑</div><div><span class="section-label">KIRIM FILE</span><h2>Pilih file untuk dikirim</h2><p>Foto, video, PDF, dokumen, dan lainnya.</p></div>
-   <label class="primary-btn file-pick">Pilih file <input type="file" id="fileInput" multiple></label>
-   <div class="hint">Penerima harus menyetujui sebelum transfer dimulai.</div>
-  </div>
-  <div class="panel text-panel"><span class="section-label">KIRIM PESAN</span><h2>Teks atau tautan</h2><div class="text-compose"><textarea id="textInput" rows="3" placeholder="Tulis pesan atau tempel tautan…"></textarea><button id="sendText" class="primary-btn">Kirim teks ↗</button></div></div>
- </section>
- <section class="panel transfer-panel"><div class="section-head"><div><span class="section-label">AKTIVITAS</span><h2>Riwayat transfer</h2></div><button id="clearTransfers" class="text-btn">Bersihkan</button></div><div id="transfers" class="transfers"><div class="empty compact">Belum ada aktivitas transfer.</div></div></section>
- <footer><span><b>NEURO DROP</b> · Berbagi langsung antar perangkat</span><span>Didukung WebRTC</span></footer>
+ <section id="activityPanel" class="activity-panel hidden"><div class="activity-head"><b>Aktivitas transfer</b><button id="clearTransfers" class="small-action">Bersihkan</button></div><div id="transfers"><div class="empty compact">Belum ada transfer.</div></div><div class="quick-text"><textarea id="textInput" rows="2" placeholder="Tulis teks atau tautan…"></textarea><button id="sendText" class="small-action">Kirim teks</button></div></section>
+ <input type="file" id="fileInput" multiple hidden>
+ <div class="drop-hint">Jatuhkan file di mana saja untuk mengirim</div>
 </main>
 <div id="requestModal" class="request-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="requestTitle"><div class="request-card"><div class="request-badge">FILE MASUK</div><h2 id="requestTitle">Permintaan file masuk</h2><p>Perangkat lain ingin mengirim file kepada Anda.</p><div id="requestDetails" class="request-details"></div><div class="request-actions"><button id="rejectFile" class="reject-btn">Tolak</button><button id="acceptFile" class="accept-btn">Terima file</button></div></div></div>
 <div id="toast" class="toast" role="status"></div>
