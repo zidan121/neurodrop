@@ -162,7 +162,7 @@ $("languageToggle").onclick=()=>toast("Bahasa Indonesia");
 $("infoButton").onclick=()=>toast("NEURO DROP · Berbagi file langsung antar perangkat");
 $("renameDevice").onclick=()=>{const current=deviceName(),next=prompt("Nama perangkat:",current);if(next&&next.trim()){localStorage.setItem("neurodrop-device-name",next.trim().slice(0,24));$("renameDevice").textContent=next.trim().slice(0,24);if(state.channel)state.channel.track({id:state.clientId,name:deviceName()});toast("Nama perangkat diperbarui")}};
 $("renameDevice").textContent=deviceName();
-const initialRoom=new URLSearchParams(location.search).get("room");if(initialRoom){$("roomInput").value=initialRoom;joinRoom(initialRoom)}
+const initialRoom=new URLSearchParams(location.search).get("room");if(initialRoom){state.room=initialRoom.toLowerCase();$("roomInput").value=initialRoom;$("roomCode").textContent=initialRoom.toUpperCase()}
 
 
 connect();
