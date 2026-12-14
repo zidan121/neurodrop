@@ -50,9 +50,9 @@ async function handleMessage(m){
 }
 function renderDevices(){
  const list=$("deviceList"),items=[...state.peers.values()];$("deviceCount").textContent=items.length;
- if(!items.length){list.innerHTML='<div class="empty"><span>⌁</span><b>Belum ada perangkat lain</b><small>Buka NEURO DROP di perangkat lain pada room yang sama.</small></div>';return}
- list.innerHTML=items.map(p=>'<div class="device"><div class="device-avatar">▣</div><div class="device-info"><b>'+esc(p.name||"Perangkat")+'</b><small>'+(p.channel?.readyState==="open"?"Terhubung langsung":"Tersedia · siap dihubungkan")+'</small></div><button data-connect="'+esc(p.id)+'">'+(p.channel?.readyState==="open"?"Terhubung":"Hubungkan")+'</button></div>').join("");
- list.querySelectorAll("[data-connect]").forEach(b=>b.onclick=async()=>{state.selected=b.dataset.connect;await createPeer(state.selected,true);renderDevices()});
+ if(!items.length){list.innerHTML='<div class="empty"><span class="radar-symbol">⌁</span><b>Belum ada perangkat lain</b><small>Buka NEURO DROP di perangkat lain dengan room yang sama.</small></div>';return}
+ list.innerHTML=items.map(p=>'<div class="device '+(state.selected===p.id?'selected':'')+'"><button class="device-main" data-connect="'+esc(p.id)+'"><span class="device-avatar">'+( /Android|iPhone|iPad/i.test(p.name||"")?'▯':'▣')+'</span><b>'+esc(p.name||"Perangkat")+'</b><small>'+(p.channel?.readyState==="open"?"Siap menerima file":"Ketuk untuk menghubungkan")+'</small></button><span class="device-status '+(p.channel?.readyState==="open"?'ready':'')+'">'+(p.channel?.readyState==="open"?"TERHUBUNG":"TERSEDIA")+'</span></div>').join("");
+ list.querySelectorAll("[data-connect]").forEach(b=>b.onclick=async()=>{state.selected=b.dataset.connect;renderDevices();await createPeer(state.selected,true);renderDevices()});
 }
 function showTransfer(name,detail,status="Mengirim"){
  const el=document.createElement("div");el.className="transfer";el.innerHTML='<div class="transfer-top"><b>'+esc(name)+'</b><span>'+esc(status)+' · '+esc(detail)+'</span></div><div class="progress"><span style="width:'+(status==="Selesai"?100:0)+'%"></span></div>';
