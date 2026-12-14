@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#050608"><meta name="description" content="NEURO DROP — berbagi file langsung antar perangkat.">
-<title>NEURO DROP</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=10">
+<title>NEURO DROP</title><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icon.svg"><link rel="stylesheet" href="./style.css?v=11">
 <style>
 html,body{margin:0!important;width:100%!important;height:100%!important;overflow:hidden!important;background:#000!important;color:#f5f5f5!important;font-family:Arial,Helvetica,sans-serif!important}
 body{min-height:100vh!important}
@@ -33,7 +33,7 @@ body{min-height:100vh!important}
 .activity-panel{position:absolute!important;z-index:15!important;right:20px!important;top:72px!important;width:min(360px,calc(100% - 40px))!important;background:#10151f!important;border:1px solid #303a4b!important;border-radius:13px!important;padding:15px!important}
 .activity-panel.hidden,.request-overlay.hidden,.hidden{display:none!important}
 @media(max-width:700px){.toolbar{height:54px!important;padding:0 12px!important}.tool-icons{gap:9px!important}.tool-btn{width:25px!important}.tool-btn svg{width:21px!important;height:21px!important}.welcome{top:44%!important;left:14px!important;right:14px!important}.welcome h1{font-size:19px!important}.welcome p{font-size:12px!important}.radar{width:160vw!important;top:87%!important}.identity{top:82%!important;width:95%!important}.broadcast-icon,.broadcast-icon svg{width:68px!important;height:68px!important}.device-orbit{inset:62% 0 15%!important}}
-</style></head>
+</style><style>.received-text{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;margin:8px 0;background:#101d30;border:1px solid #29415f;border-radius:8px;color:#e9f1ff;font-size:12px}.request-file{white-space:pre-wrap;overflow-wrap:anywhere}</style></head>
 <body>
 <header class="toolbar">
  <a class="brand" href="./" aria-label="NEURO DROP"><span class="brand-symbol">N</span><span>NEURO<span>DROP</span></span></a>
@@ -62,7 +62,7 @@ body{min-height:100vh!important}
  <input type="file" id="fileInput" multiple hidden>
  <div class="drop-hint">Jatuhkan file di mana saja untuk mengirim</div>
 </main>
-<div id="requestModal" class="request-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="requestTitle"><div class="request-card"><div class="request-badge">FILE MASUK</div><h2 id="requestTitle">Permintaan file masuk</h2><p>Perangkat lain ingin mengirim file kepada Anda.</p><div id="requestDetails" class="request-details"></div><div class="request-actions"><button id="rejectFile" class="reject-btn">Tolak</button><button id="acceptFile" class="accept-btn">Terima file</button></div></div></div>
+<div id="requestModal" class="request-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="requestTitle"><div class="request-card"><div class="request-badge">PERMINTAAN MASUK</div><h2 id="requestTitle">Permintaan masuk</h2><p>Perangkat lain ingin mengirim sesuatu kepada Anda.</p><div id="requestDetails" class="request-details"></div><div class="request-actions"><button id="rejectFile" class="reject-btn">Tolak</button><button id="acceptFile" class="accept-btn">Terima</button></div></div></div>
 <div id="toast" class="toast" role="status"></div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./config.js"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()));caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)));}</script><script src="./app.js?v=10"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./config.js"></script><script>if("serviceWorker" in navigator){navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>r.unregister()));caches.keys().then(ks=>ks.forEach(k=>caches.delete(k)));}</script><script src="./app.js?v=11"></script>
 </body></html>
