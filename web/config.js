@@ -1,6 +1,6 @@
-// Supabase project settings. Paste the Project URL and anon/public key from Project Settings → API.
-// Never put a service_role key here.
+// Supabase browser configuration. The publishable key is intended for client-side use.
+// Never place a Supabase secret/service_role key in this file.
 window.NEURODROP_CONFIG = {
-  url: "",
-  anonKey: ""
+  url: "https://dydotrzfadmcumoeygxs.supabase.co",
+  anonKey: "sb_publishable_m-kaOeRoa_Sve1QFqJlscQ_lJ4iu0si"
 };
