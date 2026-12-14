@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: neurodrop-api
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    autoDeploy: true
