@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id);
 const state={channel:null,client:null,clientId:crypto.randomUUID(),peers:new Map(),pcs:new Map(),selected:null,room:"global",deferredInstall:null};
 const iceServers=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}];
 const CHUNK=48*1024,MAX_BUFFER=512*1024;
-const outgoing=new Map(),incomingByPeer=new Map();let requestQueue=[],activeRequest=null,approvedFileRequestId=null;
+const outgoing=new Map(),incomingByPeer=new Map();let requestQueue=[],activeRequest=null,approvedFileRequestId=null,pendingFiles=null;
 function toast(msg){const el=$("toast");if(!el)return;el.textContent=msg;el.classList.add("show");setTimeout(()=>el.classList.remove("show"),2600)}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function deviceName(){return localStorage.getItem("neurodrop-device-name")||(/Android/i.test(navigator.userAgent)?"Android":/iPhone|iPad/i.test(navigator.userAgent)?"iPhone / iPad":/Windows/i.test(navigator.userAgent)?"Windows PC":/Mac/i.test(navigator.userAgent)?"Mac":"Perangkat")}
@@ -41,7 +41,7 @@ function getPeer(id){
 }
 function setupChannel(id,dc){
  dc.binaryType="arraybuffer";dc.bufferedAmountLowThreshold=128*1024;
- dc.onopen=()=>{toast("Terhubung ke "+(state.peers.get(id)?.name||"perangkat"));renderDevices()};
+ dc.onopen=()=>{toast("Terhubung ke "+(state.peers.get(id)?.name||"perangkat"));renderDevices();if(pendingFiles?.peer===id){const files=pendingFiles.files;pendingFiles=null;sendFiles(files)}};
  dc.onclose=()=>{const p=state.peers.get(id);if(p)p.channel=null;renderDevices()};
  dc.onmessage=e=>receiveData(id,e.data).catch(console.error);
  const p=state.peers.get(id)||{id,name:"Perangkat"};p.channel=dc;state.peers.set(id,p);renderDevices();
@@ -67,7 +67,7 @@ function renderDevices(){
  if(!items.length){list.innerHTML='<div class="empty"><b>Belum ada perangkat lain</b><small>Buka NEURO DROP di perangkat lain menggunakan room yang sama.</small></div>';return}
  const radius=items.length===1?0:Math.min(39,25+items.length*2);
  list.innerHTML=items.map((p,i)=>{const angle=items.length===1?-Math.PI/2:2*Math.PI*i/items.length-Math.PI/2,x=50+Math.cos(angle)*radius,y=50+Math.sin(angle)*radius,mobile=/Android|iPhone|iPad/i.test(p.name),open=p.channel?.readyState==="open";return '<div class="device '+(state.selected===p.id?"selected":"")+'" style="left:'+x+'%;top:'+y+'%"><button class="device-main" data-peer="'+esc(p.id)+'"><span class="device-avatar">'+(mobile?"▯":"▣")+'</span><b>'+esc(p.name)+'</b><small><i class="peer-dot '+(open?"online":"")+'"></i>'+(open?"Terhubung":"Ketuk untuk menghubungkan")+'</small></button></div>'}).join("");
- list.querySelectorAll("[data-peer]").forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.peer;state.selected=id;renderDevices();try{await createPeer(id)}catch(e){toast("Koneksi gagal: "+e.message)}});
+ list.querySelectorAll("[data-peer]").forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.peer;state.selected=id;renderDevices();$("fileInput").click();try{await createPeer(id)}catch(e){toast("Koneksi gagal: "+e.message)}});
 }
 function showTransfer(name,detail,status="Mengirim"){
  const el=document.createElement("div");el.className="transfer";el.innerHTML='<div class="transfer-top"><b>'+esc(name)+'</b><span>'+esc(status)+' · '+esc(detail)+'</span></div><div class="progress"><span></span></div>';if($("transfers").querySelector(".empty"))$("transfers").innerHTML="";$("transfers").prepend(el);return el;
@@ -127,7 +127,7 @@ async function receiveData(peer,data){
 }
 function formatSize(n){if(!n)return"0 B";const u=["B","KB","MB","GB","TB"],i=Math.min(4,Math.floor(Math.log(n)/Math.log(1024)));return(n/Math.pow(1024,i)).toFixed(i?1:0)+" "+u[i]}
 $("acceptFile").onclick=()=>answerRequest(true);$("rejectFile").onclick=()=>answerRequest(false);
-$("fileInput").onchange=e=>sendFiles([...e.target.files]);
+$("fileInput").onchange=e=>{const files=[...e.target.files];if(files.length)sendFiles(files);};
 document.addEventListener("dragover",e=>e.preventDefault());document.addEventListener("drop",e=>{e.preventDefault();if(e.dataTransfer?.files?.length)sendFiles([...e.dataTransfer.files])});
 $("sendText").onclick=()=>{const text=$("textInput").value.trim(),peer=state.selected,dc=state.peers.get(peer)?.channel;if(!text)return toast("Tulis teks dahulu");if(!dc||dc.readyState!=="open")return toast("Hubungkan perangkat dahulu");const id=crypto.randomUUID(),row=showTransfer("Pesan teks",text.length+" karakter","Menunggu persetujuan");outgoing.set(id,{peer,text,row,type:"text"});control(dc,{kind:"text-offer",id,text,fromName:deviceName()});$("textInput").value=""};
 $("clearTransfers").onclick=()=>$("transfers").innerHTML='<div class="empty compact">Belum ada transfer.</div>';
