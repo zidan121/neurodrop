@@ -67,7 +67,7 @@ function renderDevices(){
  if(!items.length){list.innerHTML='<div class="empty"><b>Belum ada perangkat lain</b><small>Buka NEURO DROP di perangkat lain menggunakan room yang sama.</small></div>';return}
  const radius=items.length===1?0:Math.min(39,25+items.length*2);
  list.innerHTML=items.map((p,i)=>{const angle=items.length===1?-Math.PI/2:2*Math.PI*i/items.length-Math.PI/2,x=50+Math.cos(angle)*radius,y=50+Math.sin(angle)*radius,mobile=/Android|iPhone|iPad/i.test(p.name),open=p.channel?.readyState==="open";return '<div class="device '+(state.selected===p.id?"selected":"")+'" style="left:'+x+'%;top:'+y+'%"><button class="device-main" data-peer="'+esc(p.id)+'"><span class="device-avatar">'+(mobile?"▯":"▣")+'</span><b>'+esc(p.name)+'</b><small><i class="peer-dot '+(open?"online":"")+'"></i>'+(open?"Terhubung":"Ketuk untuk menghubungkan")+'</small></button></div>'}).join("");
- list.querySelectorAll("[data-peer]").forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.peer;state.selected=id;renderDevices();$("fileInput").click();try{await createPeer(id)}catch(e){toast("Koneksi gagal: "+e.message)}});
+ list.querySelectorAll("[data-peer]").forEach(btn=>btn.onclick=()=>{const id=btn.dataset.peer;state.selected=id;renderDevices();try{void createPeer(id);$("fileInput").click()}catch(e){toast("Koneksi gagal: "+e.message)}});
 }
 function showTransfer(name,detail,status="Mengirim"){
  const el=document.createElement("div");el.className="transfer";el.innerHTML='<div class="transfer-top"><b>'+esc(name)+'</b><span>'+esc(status)+' · '+esc(detail)+'</span></div><div class="progress"><span></span></div>';if($("transfers").querySelector(".empty"))$("transfers").innerHTML="";$("transfers").prepend(el);return el;
