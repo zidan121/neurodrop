@@ -49,16 +49,33 @@ async function handleMessage(m){
  else if(p.candidate){try{await pc.addIceCandidate(p.candidate)}catch(e){console.warn(e)}}
 }
 function renderDevices(){
- const list=$("deviceList"),items=[...state.peers.values()];$("deviceCount").textContent=items.length;
- if(!items.length){list.innerHTML='<div class="empty"><b>Buka NEURO DROP di perangkat lain untuk berkirim berkas</b><small>Pasangkan perangkat atau gunakan kode room yang sama</small></div>';return}
- const radius= Math.min(43, 22+items.length*2);
+ const list=$("deviceList");
+ const items=[...state.peers.values()];
+ const count=$("deviceCount");
+ if(count)count.textContent=items.length;
+ if(!items.length){
+  list.innerHTML='<div class="empty"><b>Belum ada perangkat lain</b><small>Perangkat yang membuka room yang sama akan muncul otomatis di sini.</small></div>';
+  return;
+ }
+ const radius=items.length===1?0:Math.min(39,27+items.length);
  list.innerHTML=items.map((p,i)=>{
-  const angle=(Math.PI*2*i/items.length)-Math.PI/2;
-  const x=50+Math.cos(angle)*radius,y=50+Math.sin(angle)*radius;
+  const angle=items.length===1?-Math.PI/2:(Math.PI*2*i/items.length)-Math.PI/2;
+  const x=items.length===1?50:50+Math.cos(angle)*radius;
+  const y=items.length===1?50:50+Math.sin(angle)*radius;
   const mobile=/Android|iPhone|iPad/i.test(p.name||"");
-  return '<div class="device '+(state.selected===p.id?'selected':'')+'" style="left:'+x+'%;top:'+y+'%"><button class="device-main" data-connect="'+esc(p.id)+'"><span class="device-avatar">'+(mobile?'▯':'▣')+'</span><b>'+esc(p.name||"Perangkat")+'</b><small>'+(p.channel?.readyState==="open"?"Terhubung":"Ketuk untuk menghubungkan")+'</small></button></div>';
+  const connected=p.channel?.readyState==="open";
+  return '<div class="device '+(state.selected===p.id?'selected':'')+'" style="left:'+x+'%;top:'+y+'%">'+
+   '<button class="device-main" data-connect="'+esc(p.id)+'" aria-label="Hubungkan ke '+esc(p.name||"Perangkat")+'">'+
+   '<span class="device-avatar">'+(mobile?'<svg viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></svg>':'<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>')+'</span>'+
+   '<b>'+esc(p.name||"Perangkat")+'</b><small><i class="peer-dot '+(connected?'online':'')+'"></i>'+(connected?"Terhubung":"Tersedia · ketuk untuk kirim")+'</small>'+
+   '</button></div>';
  }).join("");
- list.querySelectorAll("[data-connect]").forEach(b=>b.onclick=async()=>{state.selected=b.dataset.connect;renderDevices();await createPeer(state.selected,true);renderDevices()});
+ list.querySelectorAll("[data-connect]").forEach(btn=>btn.onclick=async()=>{
+  state.selected=btn.dataset.connect;
+  renderDevices();
+  await createPeer(state.selected,true);
+  renderDevices();
+ });
 }
 function showTransfer(name,detail,status="Mengirim"){
  const el=document.createElement("div");el.className="transfer";el.innerHTML='<div class="transfer-top"><b>'+esc(name)+'</b><span>'+esc(status)+' · '+esc(detail)+'</span></div><div class="progress"><span style="width:'+(status==="Selesai"?100:0)+'%"></span></div>';
