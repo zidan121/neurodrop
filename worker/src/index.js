@@ -18,7 +18,6 @@ export default {
 export class Room {
   constructor(ctx) {
     this.ctx = ctx;
-    this.sessions = new Map();
   }
 
   async fetch(request) {
@@ -44,13 +43,12 @@ export class Room {
       const id = String(message.id || attachment.id).slice(0, 80);
       const name = String(message.name || "Perangkat").slice(0, 24);
       ws.serializeAttachment({ id, name });
-      this.sessions.set(id, ws);
       this.broadcast({ type: "peer-joined", peer: { id, name } }, ws);
       const peers = [];
-      for (const [peerId, socket] of this.sessions) {
-        if (peerId === id || socket.readyState !== WebSocket.OPEN) continue;
+      for (const socket of this.ctx.getWebSockets()) {
+        if (socket === ws || socket.readyState !== WebSocket.OPEN) continue;
         const data = socket.deserializeAttachment() || {};
-        peers.push({ id: peerId, name: data.name || "Perangkat" });
+        if (data.id) peers.push({ id: data.id, name: data.name || "Perangkat" });
       }
       ws.send(JSON.stringify({ type: "peers", peers }));
       return;
