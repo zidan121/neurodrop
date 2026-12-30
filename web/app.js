@@ -12,7 +12,7 @@ function connect(){
  const cfg=window.NEURODROP_CONFIG||{};
  if(!cfg.signalUrl){setStatus("Worker belum dikonfigurasi");return}
  let ws;
- try{ws=new WebSocket(cfg.signalUrl.replace(/\\/$/,"")+"/room/"+encodeURIComponent(state.room))}
+ try{ws=new WebSocket(cfg.signalUrl.replace(/\/$/,"")+"/room/"+encodeURIComponent(state.room))}
  catch(e){setStatus("Tidak dapat membuka koneksi signaling");console.error(e);return}
  state.channel=ws;
  ws.onopen=()=>{ws.send(JSON.stringify({type:"join",id:state.clientId,name:deviceName()}));setStatus("Terhubung ke signaling · room "+state.room.toUpperCase(),true)};
