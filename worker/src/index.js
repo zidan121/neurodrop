@@ -55,8 +55,11 @@ export class Room {
     }
 
     if (message.type === "signal") {
-      const target = this.sessions.get(String(message.to || ""));
-      if (!target || target.readyState !== WebSocket.OPEN) return;
+      const target = this.ctx.getWebSockets().find(socket => {
+        const data = socket.deserializeAttachment() || {};
+        return data.id === String(message.to || "") && socket.readyState === WebSocket.OPEN;
+      });
+      if (!target) return;
       target.send(JSON.stringify({
         type: "signal",
         from: attachment.id,
@@ -75,10 +78,7 @@ export class Room {
 
   remove(ws) {
     const data = ws.deserializeAttachment() || {};
-    if (data.id && this.sessions.get(data.id) === ws) {
-      this.sessions.delete(data.id);
-      this.broadcast({ type: "peer-left", id: data.id });
-    }
+    if (data.id) this.broadcast({ type: "peer-left", id: data.id }, ws);
   }
 
   broadcast(message, except) {
