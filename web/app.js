@@ -10,25 +10,33 @@ function setStatus(t,ok=false){$("connectionStatus").textContent=t;$("connection
 function updatePeerCount(){const el=$("deviceCount");if(el)el.textContent=state.peers.size}
 function connect(){
  const cfg=window.NEURODROP_CONFIG||{};
- if(!window.supabase||!cfg.url||!cfg.anonKey){setStatus("Supabase belum siap");$("deviceList").innerHTML='<div class="empty"><b>Konfigurasi Supabase belum siap</b><small>Periksa config.js dan koneksi internet.</small></div>';return}
- const client=window.supabase.createClient(cfg.url,cfg.anonKey,{realtime:{params:{eventsPerSecond:20}}});state.client=client;
- const ch=client.channel("room:"+state.room,{config:{broadcast:{self:false,ack:true},presence:{key:state.clientId}}});state.channel=ch;
- ch.on("broadcast",{event:"signal"},({payload})=>{if(payload?.to===state.clientId)handleSignal(payload.from,payload.data).catch(e=>console.error(e))});
- ch.on("presence",{event:"sync"},syncPeers).on("presence",{event:"join"},syncPeers).on("presence",{event:"leave"},syncPeers);
- ch.subscribe(async status=>{
-  if(status==="SUBSCRIBED"){
-   try{const result=await ch.track({id:state.clientId,name:deviceName(),joinedAt:Date.now()});if(result!=="ok")throw Error("Presence: "+result);setStatus("Online · room "+state.room.toUpperCase(),true);syncPeers()}
-   catch(e){setStatus("Gagal mendaftarkan perangkat");console.error(e)}
-  }else if(["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(status)){setStatus("Koneksi Realtime: "+status);console.error("Supabase channel:",status)}
- });
+ if(!cfg.signalUrl){setStatus("Worker belum dikonfigurasi");return}
+ let ws;
+ try{ws=new WebSocket(cfg.signalUrl.replace(/\\/$/,"")+"/room/"+encodeURIComponent(state.room))}
+ catch(e){setStatus("Tidak dapat membuka koneksi signaling");console.error(e);return}
+ state.channel=ws;
+ ws.onopen=()=>{ws.send(JSON.stringify({type:"join",id:state.clientId,name:deviceName()}));setStatus("Terhubung ke signaling · room "+state.room.toUpperCase(),true)};
+ ws.onmessage=event=>{
+  let message;try{message=JSON.parse(event.data)}catch{return}
+  if(message.type==="peers"){syncPeers(message.peers||[])}
+  else if(message.type==="peer-joined"){const p=message.peer;if(p&&p.id!==state.clientId){const next=[...state.peers.values()].filter(x=>x.id!==p.id);next.push(p);syncPeers(next)}}
+  else if(message.type==="peer-left"){syncPeers([...state.peers.values()].filter(p=>p.id!==message.id))}
+  else if(message.type==="signal"&&message.from){handleSignal(message.from,message.data).catch(e=>console.error(e))}
+ };
+ ws.onerror=e=>{setStatus("Koneksi signaling error");console.error("Worker WebSocket error",e)};
+ ws.onclose=()=>{setStatus("Signaling terputus")};
 }
-function syncPeers(){
- const presence=state.channel?.presenceState?.()||{},next=new Map();
- for(const group of Object.values(presence))for(const p of group){if(p.id&&p.id!==state.clientId)next.set(p.id,{id:p.id,name:p.name||"Perangkat",channel:state.peers.get(p.id)?.channel})}
+function syncPeers(list){
+ const next=new Map();
+ for(const p of list){if(p.id&&p.id!==state.clientId)next.set(p.id,{id:p.id,name:p.name||"Perangkat",channel:state.peers.get(p.id)?.channel})}
  for(const [id] of state.peers)if(!next.has(id)){state.pcs.get(id)?.close();state.pcs.delete(id)}
  state.peers=next;updatePeerCount();renderDevices();
 }
-async function signal(to,data){if(!state.channel)return;const status=await state.channel.send({type:"broadcast",event:"signal",payload:{from:state.clientId,to,data}});if(status!=="ok")console.warn("Signal tidak terkirim:",status)}
+async function signal(to,data){
+ const ws=state.channel;
+ if(!ws||ws.readyState!==WebSocket.OPEN)throw Error("Koneksi signaling belum terbuka");
+ ws.send(JSON.stringify({type:"signal",to,data}));
+}
 function getPeer(id){
  let pc=state.pcs.get(id);if(pc)return pc;
  pc=new RTCPeerConnection({iceServers});pc._pendingCandidates=[];pc._makingOffer=false;pc._ignoreOffer=false;pc._polite=state.clientId>id;state.pcs.set(id,pc);
@@ -133,11 +141,11 @@ $("sendText").onclick=()=>{const text=$("textInput").value.trim(),peer=state.sel
 $("clearTransfers").onclick=()=>$("transfers").innerHTML='<div class="empty compact">Belum ada transfer.</div>';
 $("newRoom").onclick=()=>{const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let room="";for(let i=0;i<6;i++)room+=chars[Math.floor(Math.random()*chars.length)];$("roomInput").value=room;joinRoom(room)};
 $("joinRoom").onclick=()=>joinRoom($("roomInput").value.trim());
-async function joinRoom(room){if(!room)return toast("Masukkan kode room");room=room.trim().toLowerCase();if(!/^[a-z0-9-]{1,32}$/.test(room))return toast("Kode room hanya boleh huruf, angka, dan tanda -");state.room=room;state.peers.clear();state.pcs.forEach(pc=>pc.close());state.pcs.clear();state.selected=null;$("roomCode").textContent=room.toUpperCase();const old=state.channel;state.channel=null;if(old)await old.unsubscribe();renderDevices();connect();const url=new URL(location.href);url.searchParams.set("room",room);history.replaceState({}, "",url);toast("Bergabung ke room "+room.toUpperCase())}
+async function joinRoom(room){if(!room)return toast("Masukkan kode room");room=room.trim().toLowerCase();if(!/^[a-z0-9-]{1,32}$/.test(room))return toast("Kode room hanya boleh huruf, angka, dan tanda -");state.room=room;state.peers.clear();state.pcs.forEach(pc=>pc.close());state.pcs.clear();state.selected=null;$("roomCode").textContent=room.toUpperCase();const old=state.channel;state.channel=null;if(old)old.close();renderDevices();connect();const url=new URL(location.href);url.searchParams.set("room",room);history.replaceState({}, "",url);toast("Bergabung ke room "+room.toUpperCase())}
 $("pickFile").onclick=()=>$("fileInput").click();$("roomToggle").onclick=()=>$("roomPanel").classList.toggle("open");$("activityToggle").onclick=()=>$("activityPanel").classList.toggle("hidden");
 $("copyRoom").onclick=async()=>{const url=new URL(location.href);url.searchParams.set("room",state.room);try{await navigator.clipboard.writeText(url.toString());toast("Tautan room disalin")}catch{toast("Tidak dapat menyalin tautan")}};
 $("themeToggle").onclick=() =>document.body.classList.toggle("light");$("languageToggle").onclick=()=>toast("Bahasa Indonesia");$("infoButton").onclick=()=>toast("NEURO DROP · Berbagi langsung antar perangkat");
-$("renameDevice").onclick=async()=>{const next=prompt("Nama perangkat:",deviceName());if(next?.trim()){localStorage.setItem("neurodrop-device-name",next.trim().slice(0,24));$("renameDevice").textContent=deviceName();if(state.channel?.state==="joined")await state.channel.track({id:state.clientId,name:deviceName(),joinedAt:Date.now()});toast("Nama perangkat diperbarui")}};
+$("renameDevice").onclick=async()=>{const next=prompt("Nama perangkat:",deviceName());if(next?.trim()){localStorage.setItem("neurodrop-device-name",next.trim().slice(0,24));$("renameDevice").textContent=deviceName();if(state.channel?.readyState===WebSocket.OPEN)state.channel.send(JSON.stringify({type:"join",id:state.clientId,name:deviceName()}));toast("Nama perangkat diperbarui")}};
 $("renameDevice").textContent=deviceName();
 const initialRoom=new URLSearchParams(location.search).get("room");if(initialRoom){state.room=initialRoom.toLowerCase();$("roomInput").value=initialRoom;$("roomCode").textContent=initialRoom.toUpperCase()}
 window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();state.deferredInstall=e;const b=$("installBtn");if(b)b.classList.remove("hidden")});
