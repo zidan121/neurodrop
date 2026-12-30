@@ -1,6 +1,5 @@
-// Supabase browser configuration. The publishable key is intended for client-side use.
-// Never place a Supabase secret/service_role key in this file.
+// NEURO DROP signaling endpoint (Cloudflare Worker + Durable Objects).
+// Deploy the Worker and attach the custom domain signal.neurocloud.my.id first.
 window.NEURODROP_CONFIG = {
-  url: "https://dydotrzfadmcumoeygxs.supabase.co",
-  anonKey: "sb_publishable_m-kaOeRoa_Sve1QFqJlscQ_lJ4iu0si"
+  signalUrl: "wss://signal.neurocloud.my.id"
 };
